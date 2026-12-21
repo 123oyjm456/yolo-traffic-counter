@@ -112,9 +112,15 @@ python scripts/run_offline.py --video data/videos/pedestrian_demo.mp4
 - `classes`：需要统计的 COCO 类别
 - `output`：是否保存视频与 CSV
 
-## 八、演示截图
+## 八、演示截图与样例结果
+
+演示截图：
 
 ![演示截图](screenshots/demo_screenshot.jpg)
+
+演示结果视频：`docs/demo_result.mp4`
+
+计数明细样例：`docs/sample_count_result.csv`
 
 ## 九、在原开源项目之上的扩展点
 
