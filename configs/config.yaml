@@ -1,0 +1,36 @@
+# 系统配置：检测模型、跟踪、计数线、关注类别、输出选项
+model:
+  weights: yolo11n.pt        # 首次运行自动下载到 models/；可换 yolo11s.pt 提升精度
+  conf: 0.25                 # 置信度阈值（俯视小目标适当调低以提升召回）
+  iou: 0.5                   # NMS IoU 阈值
+  device: cuda               # cuda / cpu；无 GPU 时自动回退 cpu
+
+tracker:
+  tracker: bytetrack.yaml     # ultralytics 内置跟踪器
+  persist: true
+
+# 只统计下列 COCO 类别（id -> 中文名）
+classes:
+  0: person
+  1: bicycle
+  2: car
+  3: motorcycle
+  5: bus
+  7: truck
+
+# 虚拟检测线（归一化坐标 0~1，运行时按帧宽高换算）
+line:
+  p1: [0.0, 0.50]
+  p2: [1.0, 0.50]
+  direction: both            # down: 从上往下穿线计数；up: 从下往上；both: 双向
+
+# 越界告警预留区域（归一化多边形，留空则不启用）
+alert:
+  enabled: false
+  polygon: []
+
+output:
+  save_video: true
+  save_csv: true
+  video_fps: 25
+  csv_path: data/output/count_result.csv

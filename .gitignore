@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 模型权重（体积大，不入库，首次运行自动下载）
+models/*.pt
+models/*.onnx
+
+# 输出结果（演示样例可另存到 screenshots/ 或 docs/）
+data/output/*.mp4
+data/output/*.avi
+data/output/*.csv
+
+# 系统 / 编辑器
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

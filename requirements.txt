@@ -1,0 +1,8 @@
+# 本项目复用 conda 环境 `torch`（Python 3.10.22），以下为主要依赖版本（已在本机实测）。
+# PyTorch 为 CUDA 12.6 构建，请勿直接用 pip 覆盖安装；如新建环境请按官方 CUDA wheel 安装。
+ultralytics==8.4.239
+opencv-python==5.1.0.95
+numpy==2.2.6
+PyYAML>=6.0
+# torch==2.14.1+cu126
+# torchvision==0.29.1+cu126
