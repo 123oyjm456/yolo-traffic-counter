@@ -78,14 +78,14 @@ def main():
     set_simple(t0.rows[0].cells[1], BLANK)            # 课程编号
     set_simple(t0.rows[0].cells[3], "计算机视觉")      # 课程名称
     set_simple(t0.rows[1].cells[1], " ")              # 实验学分
-    set_simple(t0.rows[1].cells[3], BLANK)            # 任课教师
+    set_simple(t0.rows[1].cells[3], "文豪")            # 任课教师
     # 学号、班级、姓名、联系方式沿用模板
 
     # 实验信息表
     fill_cell(t1.rows[0].cells[0], [("实验：基于 YOLO 的行人/车辆多目标检测计数系统", "heading")])
     set_simple(t1.rows[1].cells[1], BLANK)            # 实验编号
     set_simple(t1.rows[1].cells[3], "基于 YOLO 的行人/车辆多目标检测计数系统")
-    set_simple(t1.rows[2].cells[1], BLANK)            # 指导教师
+    set_simple(t1.rows[2].cells[1], "文豪")            # 指导教师
     set_simple(t1.rows[2].cells[3], "2026.12.21")
     set_simple(t1.rows[3].cells[1], "未分组")
     set_simple(t1.rows[3].cells[3], "无分组")
