@@ -4,5 +4,7 @@ ultralytics==8.4.239
 opencv-python==5.1.0.95
 numpy==2.2.6
 PyYAML>=6.0
+Pillow>=10.0
+lap>=0.5.14
 # torch==2.14.1+cu126
 # torchvision==0.29.1+cu126

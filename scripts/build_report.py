@@ -1,4 +1,7 @@
-"""基于第一次实验模板生成本次实验报告，保持封面表格与章节格式对齐。
+"""基于项目内封面模板生成实验报告 docx。
+
+封面保留模板校徽图片与版式；正文按课程报告小节组织，排版参考规范学术报告：
+黑体标题、宋体小四正文、首行缩进两字符、1.5 倍行距，图表编号居中。
 
 用法：
     python scripts/build_report.py
@@ -6,148 +9,275 @@
 import os
 import copy
 import docx
+from docx.shared import Pt, Cm, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATE = os.path.join(ROOT, "templates", "cover_template.docx")
 DOC = os.path.join(ROOT, "docs", "2429020056_欧阳佳敏_实验报告.docx")
+SHOT = os.path.join(ROOT, "screenshots", "demo_screenshot.jpg")
 
-BLANK = "＿＿＿＿"
+# ---- 封面信息（依据本人提供信息填写）----
+COVER = {
+    "name": "欧阳佳敏",
+    "sid": "2429020056",
+    "major": "人工智能（智慧城市建设与智慧社会治理院士卓越班）",
+    "klass": "智城2402",
+    "teacher": "文豪",
+    "date": "2026 年 12 月 21 日",
+    "title": "《计算机视觉》",
+}
 
 
-def _strip_numpr(p_elem):
-    """移除段落的自动编号，改为手写编号。"""
-    for numpr in p_elem.findall(".//" + qn("w:numPr")):
-        numpr.getparent().remove(numpr)
-
-
-def _set_run_text(run, text, bold, size=12):
-    run.text = text
+def _set_run_font(run, cn="宋体", en="Times New Roman", size=12, bold=False):
+    run.font.name = en
+    run.font.size = Pt(size)
     run.font.bold = bold
-    run.font.size = docx.shared.Pt(size)
-    run.font.name = "宋体"
-    run._element.rPr.rFonts.set(qn("w:eastAsia"), "宋体")
+    run._element.rPr.rFonts.set(qn("w:eastAsia"), cn)
 
 
-def fill_cell(cell, blocks):
-    """blocks: [(text, kind)]，kind: heading/sub/body。"""
-    # 以现有第一段为标题模板、第二段为正文模板
-    heading_tpl = cell.paragraphs[0]._p
-    body_tpl = cell.paragraphs[1]._p if len(cell.paragraphs) > 1 else heading_tpl
-
-    # 删除原有全部段落
-    for p in list(cell.paragraphs):
-        p._p.getparent().remove(p._p)
-
-    for text, kind in blocks:
-        tpl = heading_tpl if kind == "heading" else body_tpl
-        new_p = copy.deepcopy(tpl)
-        _strip_numpr(new_p)
-        # 清空 run
-        for r in new_p.findall(qn("w:r")):
-            new_p.remove(r)
-        cell._tc.append(new_p)
-        para = cell.paragraphs[-1]
-        run = para.add_run()
-        bold = kind == "heading"
-        _set_run_text(run, text, bold)
+def _rebuild_line(para, label, value):
+    """保留首 run 的字体格式，重建为“标签 + 值”两个 run。"""
+    runs = para.runs
+    label_run = runs[0]
+    # 删除多余 run
+    for r in runs[1:]:
+        r._element.getparent().remove(r._element)
+    label_run.text = label
+    _set_run_font(label_run, cn="宋体", en="Times New Roman", size=15, bold=False)
+    value_run = para.add_run(value)
+    _set_run_font(value_run, cn="宋体", en="Times New Roman", size=15, bold=False)
 
 
-def set_simple(cell, text):
-    for p in list(cell.paragraphs):
-        p._p.getparent().remove(p._p)
-    new_p = copy.deepcopy(body_tpl_holder[0])
-    for r in new_p.findall(qn("w:r")):
-        new_p.remove(r)
-    cell._tc.append(new_p)
-    para = cell.paragraphs[-1]
-    run = para.add_run()
-    _set_run_text(run, text, False)
+def _find_para(doc, key):
+    for p in doc.paragraphs:
+        if key in p.text:
+            return p
+    return None
 
 
-body_tpl_holder = []
+def fill_cover(doc):
+    # 标题
+    title_p = _find_para(doc, "机器学习")
+    if title_p is not None and title_p.runs:
+        title_p.runs[0].text = COVER["title"]
+        for r in title_p.runs[1:]:
+            r.text = ""
+    # 信息行
+    _rebuild_line(_find_para(doc, "姓"), "姓　　名：", COVER["name"])
+    _rebuild_line(_find_para(doc, "学"), "学　　号：", COVER["sid"])
+    # 专业在模板中折成两段，合并到首段，并清空紧随其后的续行段（排除“专业班级”段）
+    major_first = next(
+        (p for p in doc.paragraphs
+         if "专" in p.text and "业" in p.text and "班级" not in p.text),
+        None,
+    )
+    if major_first is not None:
+        _rebuild_line(major_first, "专　　业：", COVER["major"])
+        el = major_first._element.getnext()
+        while el is not None and el.tag == qn("w:p"):
+            txt = "".join(t.text or "" for t in el.iter(qn("w:t")))
+            if "班级" in txt:
+                break
+            for r in list(el.findall(qn("w:r"))):
+                el.remove(r)
+            el = el.getnext()
+    _rebuild_line(_find_para(doc, "专业班级"), "专业班级：", COVER["klass"])
+    _rebuild_line(_find_para(doc, "指导老师"), "指导老师：", COVER["teacher"])
+    _rebuild_line(_find_para(doc, "提交日期"), "提交日期：", COVER["date"])
+
+
+# ---- 正文构造辅助 ----
+
+def add_body(doc, text, indent=True):
+    p = doc.add_paragraph()
+    p.paragraph_format.line_spacing = 1.5
+    p.paragraph_format.space_after = Pt(4)
+    if indent:
+        p.paragraph_format.first_line_indent = Pt(24)  # 小四两字符
+    run = p.add_run(text)
+    _set_run_font(run, cn="宋体", en="Times New Roman", size=12)
+    return p
+
+
+def add_section(doc, text):
+    p = doc.add_paragraph()
+    p.paragraph_format.space_before = Pt(10)
+    p.paragraph_format.space_after = Pt(6)
+    run = p.add_run(text)
+    _set_run_font(run, cn="黑体", en="Times New Roman", size=14, bold=True)
+    return p
+
+
+def add_sub(doc, text):
+    p = doc.add_paragraph()
+    p.paragraph_format.line_spacing = 1.5
+    p.paragraph_format.space_after = Pt(2)
+    run = p.add_run(text)
+    _set_run_font(run, cn="宋体", en="Times New Roman", size=12, bold=True)
+    return p
+
+
+def add_doc_title(doc, text):
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(12)
+    run = p.add_run(text)
+    _set_run_font(run, cn="黑体", en="Times New Roman", size=16, bold=True)
+    return p
+
+
+def add_caption(doc, text):
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(2)
+    p.paragraph_format.space_after = Pt(8)
+    run = p.add_run(text)
+    _set_run_font(run, cn="宋体", en="Times New Roman", size=10.5)
+    return p
+
+
+def add_page_number_footer(doc):
+    """在页脚居中插入页码域。"""
+    footer = doc.sections[0].footer
+    p = footer.paragraphs[0]
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run()
+    fld1 = docx.oxml.OxmlElement("w:fldChar")
+    fld1.set(qn("w:fldCharType"), "begin")
+    instr = docx.oxml.OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = "PAGE"
+    fld2 = docx.oxml.OxmlElement("w:fldChar")
+    fld2.set(qn("w:fldCharType"), "end")
+    run._element.append(fld1)
+    run._element.append(instr)
+    run._element.append(fld2)
+    _set_run_font(run, cn="宋体", en="Times New Roman", size=10.5)
+
+
+def _set_table_borders(table):
+    tbl = table._tbl
+    tblPr = tbl.tblPr
+    borders = docx.oxml.OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        e = docx.oxml.OxmlElement(f"w:{edge}")
+        e.set(qn("w:val"), "single")
+        e.set(qn("w:sz"), "4")
+        e.set(qn("w:space"), "0")
+        e.set(qn("w:color"), "000000")
+        borders.append(e)
+    tblPr.append(borders)
+
+
+def add_count_table(doc, rows):
+    table = doc.add_table(rows=len(rows), cols=2)
+    _set_table_borders(table)
+    table.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    for i, (k, v) in enumerate(rows):
+        c0, c1 = table.rows[i].cells
+        c0.text = ""
+        c1.text = ""
+        r0 = c0.paragraphs[0].add_run(k)
+        r1 = c1.paragraphs[0].add_run(v)
+        bold = k == "合计"
+        _set_run_font(r0, cn="宋体", en="Times New Roman", size=12, bold=bold)
+        _set_run_font(r1, cn="宋体", en="Times New Roman", size=12, bold=bold)
+        c0.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        c1.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    return table
 
 
 def main():
-    d = docx.Document(DOC)
-    t0, t1 = d.tables[0], d.tables[1]
+    doc = docx.Document(TEMPLATE)
+    fill_cover(doc)
 
-    # 记录正文模板段落供简单字段复用
-    body_tpl_holder.append(copy.deepcopy(t1.rows[4].cells[0].paragraphs[1]._p))
+    # 封面后分页
+    doc.add_page_break()
 
-    # 封面表（不确定项留占位，由学生补填）
-    set_simple(t0.rows[0].cells[1], BLANK)            # 课程编号
-    set_simple(t0.rows[0].cells[3], "计算机视觉")      # 课程名称
-    set_simple(t0.rows[1].cells[1], " ")              # 实验学分
-    set_simple(t0.rows[1].cells[3], "文豪")            # 任课教师
-    # 学号、班级、姓名、联系方式沿用模板
+    add_doc_title(doc, "基于 YOLO 的行人/车辆多目标检测计数系统")
 
-    # 实验信息表
-    fill_cell(t1.rows[0].cells[0], [("实验：基于 YOLO 的行人/车辆多目标检测计数系统", "heading")])
-    set_simple(t1.rows[1].cells[1], BLANK)            # 实验编号
-    set_simple(t1.rows[1].cells[3], "基于 YOLO 的行人/车辆多目标检测计数系统")
-    set_simple(t1.rows[2].cells[1], "文豪")            # 指导教师
-    set_simple(t1.rows[2].cells[3], "2026.12.21")
-    set_simple(t1.rows[3].cells[1], "未分组")
-    set_simple(t1.rows[3].cells[3], "无分组")
+    # 一、实验目的
+    add_section(doc, "一、实验目的")
+    add_body(doc, "1、了解目标检测与多目标跟踪的基本原理，熟悉 Ultralytics YOLO 框架的模型加载、推理与跟踪接口。")
+    add_body(doc, "2、在开源检测项目基础上完成功能扩展，实现视频与摄像头输入下的多目标检测、跟踪与跨线计数应用。")
+    add_body(doc, "3、掌握检测结果可视化、分类别统计与结果导出的完整流程，能够独立完成一个小型计算机视觉应用。")
 
-    # 实验目的和要求
-    fill_cell(t1.rows[4].cells[0], [
-        ("实验目的和要求", "heading"),
-        ("1、了解目标检测与多目标跟踪的基本原理，熟悉 Ultralytics YOLO 框架的模型加载、推理与跟踪接口。", "body"),
-        ("2、在开源检测项目基础上完成功能扩展，实现视频与摄像头输入下的多目标检测、跟踪与跨线计数。", "body"),
-        ("3、掌握检测结果可视化、分类别统计与结果导出的完整流程，能够独立完成一个小型计算机视觉应用。", "body"),
-        ("注意事项：", "body"),
-        ("1、实验过程中不随意改动系统与依赖环境的关键配置，模型权重与输出文件统一存放于项目目录。", "body"),
-        ("2、按要求完成源码、演示视频与实验文档的提交。", "body"),
+    # 二、实验准备
+    add_section(doc, "二、实验准备")
+    add_sub(doc, "（1）实验素材与数据")
+    add_body(doc, "实验样例为一段城市街景车流视频，共 498 帧、时长 16.6 秒，分辨率 1226×370，帧率 30fps，画面中包含汽车、行人、自行车、公交车、卡车等 COCO 数据集常见类别。系统不使用训练环节，直接在预训练检测模型上进行推理与计数扩展。")
+    add_sub(doc, "（2）实验所采用的模型与算法")
+    add_body(doc, "检测采用 Ultralytics YOLO11n 轻量模型，完成单帧目标定位与类别识别；跟踪采用框架内置的 ByteTrack 多目标跟踪算法，为每个目标分配稳定的跟踪 ID。计数环节依据虚拟检测线，比较同一跟踪目标前后帧中心位置是否穿越检测线，结合跟踪 ID 去重后按类别分别累计。")
+    add_sub(doc, "（3）运行环境与评估方式")
+    add_body(doc, "运行环境为笔记本电脑，GPU 为 NVIDIA GeForce RTX 4060 Laptop（8GB 显存），操作系统 Windows；Python 3.10.22，PyTorch 2.14.1+cu126（CUDA 12.6），Ultralytics 8.4.239，OpenCV 5.1.0，NumPy 2.2.6，Pillow，界面使用 Python 自带 Tkinter。")
+    add_body(doc, "结果评估以跨线计数是否按跟踪 ID 去重、类别统计是否正确、检测框与轨迹等可视化是否清晰、结果视频与计数明细 CSV 是否完整导出为主要依据。")
+
+    # 三、实验内容
+    add_section(doc, "三、实验内容")
+    add_sub(doc, "（1）项目结构与环境搭建")
+    add_body(doc, "在 E 盘建立独立项目目录，源码按功能模块分层组织：detector 负责检测与跟踪封装，counter 负责跨线计数、去重与分类统计，drawer 负责检测框、轨迹、检测线与计数面板绘制，pipeline 为主流程，gui 为图形界面；apps 目录提供视频、摄像头与 GUI 三个启动入口，scripts 目录提供权重下载、离线批处理、报告生成与远端同步脚本。环境复用 conda 的 torch 环境，检测到 CUDA 可用后使用 GPU 推理；模型权重 yolo11n.pt 存放于 models 目录，不纳入版本管理。")
+    add_sub(doc, "（2）检测与跟踪模块")
+    add_body(doc, "调用 YOLO 模型的 track 接口，传入置信度阈值、NMS IoU 阈值、关注类别与跟踪器配置，逐帧得到检测框、类别、置信度与跟踪 ID，并计算每个目标的中心点坐标，供计数与可视化使用。")
+    add_sub(doc, "（3）跨线计数模块")
+    add_body(doc, "配置一条横向虚拟检测线（归一化坐标，运行时按帧宽高换算为像素），支持单向与双向计数。对每个跟踪目标，比较其当前帧与上一帧中心在线条上下的位置关系判断穿越方向；已计数的跟踪 ID 记入集合避免重复统计，计数结果按类别字典分别累加，并记录帧号、跟踪 ID、类别、方向与中心坐标，便于导出核对。")
+    add_sub(doc, "（4）可视化与结果导出")
+    add_body(doc, "画面中绘制检测框、类别与置信度标签、跟踪编号、短时跟踪轨迹、红色检测线与左上角计数面板；面板实时显示分类别数量与总数。处理完成后导出标注后的结果视频与计数明细 CSV（UTF-8 带 BOM，便于表格软件打开）。")
+    add_sub(doc, "（5）双输入适配与图形界面")
+    add_body(doc, "主流程同时支持本地视频文件与摄像头实时采集；Tkinter 界面可选择输入源、启动与停止，画面与计数结果在界面中实时刷新。")
+    add_sub(doc, "（6）运行结果")
+    add_body(doc, "对街景样例视频逐帧处理，检测框、跟踪 ID、轨迹、检测线与计数面板显示正常，计数面板随穿越检测线的目标实时更新。全片累计计数 16 个，其中汽车 15 个、卡车 1 个，计数明细共记录 16 条。分类别计数结果如表 1 所示，检测计数画面如图 1 所示。")
+
+    add_count_table(doc, [
+        ("类别", "数量（个）"),
+        ("行人", "0"),
+        ("自行车", "0"),
+        ("汽车", "15"),
+        ("摩托车", "0"),
+        ("公交车", "0"),
+        ("卡车", "1"),
+        ("合计", "16"),
     ])
+    add_caption(doc, "表 1 街景样例视频分类别计数结果")
 
-    # 实验设备、软件
-    fill_cell(t1.rows[5].cells[0], [
-        ("实验设备、软件", "heading"),
-        ("笔记本电脑（NVIDIA GeForce RTX 4060 Laptop GPU，8GB 显存）、Windows 10 操作系统。", "body"),
-        ("Python 3.10、PyTorch 2.14.1+cu126、Ultralytics 8.4.239、OpenCV 5.1.0、NumPy 2.2.6、Tkinter。", "body"),
-    ])
+    if os.path.exists(SHOT):
+        doc.add_picture(SHOT, width=Cm(14))
+        doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+    add_caption(doc, "图 1 街景车流检测计数结果画面")
 
-    # 实验内容（步骤、计划、方案）
-    fill_cell(t1.rows[6].cells[0], [
-        ("实验内容（步骤、计划、方案）", "heading"),
-        ("1、调研并选定开源目标检测项目 Ultralytics YOLO，阅读官方文档，了解模型加载、推理与多目标跟踪接口。", "body"),
-        ("2、配置 Python 环境，安装 ultralytics、opencv、pyyaml、python-docx 等依赖，下载 YOLO11n 权重到 models 目录。", "body"),
-        ("3、实现检测与跟踪模块：调用 model.track() 完成检测与 ByteTrack 跟踪，输出类别、置信度、检测框与跟踪 ID。", "body"),
-        ("4、实现跨线计数模块：配置虚拟检测线，依据跟踪 ID 判断目标穿越方向，跨线后计数并去重，按类别分别统计。", "body"),
-        ("5、实现可视化与导出：绘制检测框、标签、轨迹、检测线与计数面板，导出标注结果视频与计数明细 CSV。", "body"),
-        ("6、实现双输入适配与图形界面：支持本地视频与摄像头，提供 Tkinter 界面选择输入源、启动暂停并实时查看计数。", "body"),
-        ("7、在测试视频上运行调试，核对计数结果与导出数据，整理源码、演示素材与文档。", "body"),
-    ])
+    # 四、实验心得
+    add_section(doc, "四、实验心得")
+    add_body(doc, "通过本次实验，我梳理了从目标检测、多目标跟踪到跨线计数的完整链路，理解了跟踪 ID 在去重计数中的作用：单帧检测无法判断目标是否运动、是否穿越检测线，结合稳定的跟踪 ID 后才能比较前后帧位置并避免重复统计。")
+    add_body(doc, "实验中遇到的主要困难有：一是模型权重最初从 GitHub 直连下载超时，后改用国内镜像下载解决；二是环境中缺少 PyYAML、lap、Pillow 等依赖，按提示逐一补齐；三是远处与较小目标存在漏检，通过适当调低置信度阈值、调整检测线位置与计数方向加以改善。总体上完成了检测、跟踪、计数、可视化与导出的完整流程，达到了实验预期。")
 
-    # 实验原始记录、结果分析
-    fill_cell(t1.rows[7].cells[0], [
-        ("实验原始记录、结果分析（可以附页）", "heading"),
-        ("（一）实验原始记录", "sub"),
-        ("本次实验在 E 盘建立独立项目目录，源码按 detector、counter、drawer、pipeline、gui 等模块分层组织。环境复用 conda 的 torch 环境，Python 3.10.22，检测到 CUDA 可用，GPU 为 RTX 4060 Laptop。模型权重 yolo11n.pt 因 GitHub 直连超时，改从国内镜像 hf-mirror 下载至 models 目录。", "body"),
-        ("运行离线批处理脚本对测试视频逐帧处理，调用 YOLO 检测并接入 ByteTrack 跟踪，跟踪 ID 稳定分配；计数模块依据检测线判断穿越方向，对已计数 ID 去重并按类别累计；结果视频绘制检测框、ID 标签、跟踪轨迹、红色检测线与左上角计数面板，并导出 count_result.csv。", "body"),
-        ("测试视频为俯视广场人群画面，共 62 帧、分辨率 640×360、帧率 30fps；调优后置信度阈值设为 0.25，计数方向设为双向，检测线置于画面中部。", "body"),
-        ("（二）实验结果分析", "sub"),
-        ("检测效果：YOLO11n 能够在俯视画面中检出多数行人，conf 为 0.25 时平均每帧约检出 17.8 个目标，检测框与类别、置信度标签显示正常；俯视角度目标较小，适当降低置信度阈值后召回有所提升。", "body"),
-        ("跟踪效果：ByteTrack 为每个目标分配稳定 ID，同一目标在相邻帧之间保持同一编号，为跨线去重提供了依据。", "body"),
-        ("计数效果：跨线计数按跟踪 ID 去重，避免同一目标反复穿越检测线被重复统计；双向计数同时统计向上与向下穿越的目标，CSV 记录包含帧号、跟踪 ID、类别、方向与中心坐标。", "body"),
-        ("可视化与导出：计数面板实时显示分类别数量与总数，轨迹与检测线清晰可辨；结果视频与 CSV 均正常生成，结构化记录便于后续核对与统计。", "body"),
-        ("遇到的困难：一是 GitHub 权重直连超时，最初模型无法加载，后改用国内镜像下载解决；二是环境中缺少 pyyaml、lap、python-docx 等依赖，按提示逐一补装；三是俯视小目标漏检偏多，通过调低置信度阈值、调整检测线位置与计数方向加以改善。总体上完成了检测、跟踪、计数、可视化与导出的完整流程，达到实验预期。", "body"),
-    ])
+    # 参考文献
+    add_section(doc, "参考文献")
+    refs = [
+        "[1] Ultralytics. Ultralytics YOLO 开源仓库与使用文档[EB/OL]. https://github.com/ultralytics/ultralytics.",
+        "[2] Redmon J, Farhadi A. YOLOv3: An Incremental Improvement[J]. arXiv preprint arXiv:1804.02767, 2018.",
+        "[3] Zhang Y, Sun P, Jiang Y, et al. ByteTrack: Multi-Object Tracking by Associating Every Detection Box[J]. arXiv preprint arXiv:2110.06864, 2021.",
+    ]
+    for r in refs:
+        p = doc.add_paragraph()
+        p.paragraph_format.line_spacing = 1.5
+        p.paragraph_format.first_line_indent = Pt(0)
+        run = p.add_run(r)
+        _set_run_font(run, cn="宋体", en="Times New Roman", size=12)
 
-    # 实验思考题及其解答
-    fill_cell(t1.rows[8].cells[0], [
-        ("实验思考题及其解答", "heading"),
-        ("思考题", "body"),
-        ("1、为什么跨线计数需要结合多目标跟踪，而不能只按单帧检测结果计数？", "body"),
-        ("答：单帧检测无法判断目标是否运动、是否穿越检测线，也无法区分前后帧是否为同一目标；结合跟踪获得稳定 ID 后，才能比较同一目标前后帧中心位置是否跨线，并对已计数 ID 去重，避免重复统计。", "body"),
-        ("2、YOLO 中置信度阈值调高或调低分别有什么影响？", "body"),
-        ("答：置信度阈值调高时误检减少，但小目标、遮挡目标更容易漏检；调低阈值可以提升召回、检出更多目标，但可能引入误检，需要在漏检与误检之间根据场景权衡。", "body"),
-        ("3、本系统如何区分不同类别目标并分别统计？", "body"),
-        ("答：检测模型输出每个目标的 COCO 类别 id，计数模块将其映射为类别名称，维护各品类别计数字典，目标跨线时仅在对应类别上累加，从而实现分类别统计与总数汇总。", "body"),
-    ])
+    # 附录
+    add_section(doc, "附录：运行方式")
+    add_body(doc, "安装依赖：pip install -r requirements.txt", indent=False)
+    add_body(doc, "下载权重：python scripts/fetch_model.py", indent=False)
+    add_body(doc, "处理本地视频：python apps/run_video.py --video data/videos/street_traffic.mp4", indent=False)
+    add_body(doc, "摄像头采集：python apps/run_camera.py --camera 0", indent=False)
+    add_body(doc, "图形界面：python apps/app_gui.py", indent=False)
+    add_body(doc, "离线批处理：python scripts/run_offline.py --video data/videos/street_traffic.mp4", indent=False)
 
-    d.save(DOC)
+    add_page_number_footer(doc)
+    os.makedirs(os.path.dirname(DOC), exist_ok=True)
+    doc.save(DOC)
     print("报告已生成:", DOC)
 
 

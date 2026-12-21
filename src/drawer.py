@@ -29,19 +29,28 @@ class Drawer:
     def _draw_line(self, frame, width, height):
         p1, p2 = line_pixels(self.line_cfg, width, height)
         cv2.line(frame, p1, p2, (0, 0, 255), 2)
-        cv2.putText(frame, "COUNT LINE", (p1[0] + 5, p1[1] - 8),
+        # 线标签置于右端下方，避免与左上计数面板、类别标签重叠
+        tx = max(p2[0] - 150, p1[0] + 5)
+        ty = p2[1] + 18
+        cv2.putText(frame, "COUNT LINE", (tx, ty),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
 
     def _update_and_draw_trails(self, frame, tracks):
         keep = 15
+        alive = set()
         for t in tracks:
             tid = t["tid"]
+            alive.add(tid)
             self.trails.setdefault(tid, []).append(t["center"])
             if len(self.trails[tid]) > keep:
                 self.trails[tid].pop(0)
             pts = self.trails[tid]
             for i in range(1, len(pts)):
                 cv2.line(frame, pts[i - 1], pts[i], color_for(t["cls_name"]), 1)
+        # 清理已消失目标的轨迹，避免字典无限增长
+        for tid in list(self.trails.keys()):
+            if tid not in alive:
+                del self.trails[tid]
 
     def _draw_panel(self, frame, snapshot):
         counts = snapshot["counts"]

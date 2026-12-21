@@ -35,6 +35,21 @@ CLASS_COLORS = {
     "truck": (255, 70, 90),
 }
 
+# 英文 COCO 类别名 -> 中文名（界面展示用，CSV 记录仍保留英文类别名）
+CLASS_CN = {
+    "person": "行人",
+    "bicycle": "自行车",
+    "car": "汽车",
+    "motorcycle": "摩托车",
+    "bus": "公交车",
+    "truck": "卡车",
+}
+
 
 def color_for(class_name: str):
     return CLASS_COLORS.get(class_name, (200, 200, 200))
+
+
+def cn_name(class_name: str) -> str:
+    """返回类别中文名，未收录时原样返回。"""
+    return CLASS_CN.get(class_name, class_name)

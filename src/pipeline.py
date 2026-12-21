@@ -70,7 +70,12 @@ class Pipeline:
                 self._save_csv()
 
     def _save_csv(self):
-        csv_path = os.path.join(self.output_dir, "count_result.csv")
+        csv_cfg = self.cfg["output"].get("csv_path")
+        if csv_cfg:
+            csv_path = csv_cfg if os.path.isabs(csv_cfg) else os.path.join(project_root(), csv_cfg)
+            os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+        else:
+            csv_path = os.path.join(self.output_dir, "count_result.csv")
         with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
             writer.writerow(["frame", "track_id", "class", "direction", "center_x", "center_y"])

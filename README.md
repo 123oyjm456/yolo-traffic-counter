@@ -24,6 +24,7 @@
 - PyTorch 2.14.1+cu126（CUDA 12.6，GPU 加速）
 - OpenCV 5.1.0
 - NumPy 2.2.6
+- Pillow（GUI 画面渲染）
 - Tkinter（GUI，Python 自带）
 - PyYAML
 
@@ -48,13 +49,16 @@ cv-yolo-traffic-counter/
 │   └── app_gui.py              # GUI 启动入口
 ├── scripts/
 │   ├── fetch_model.py          # 从镜像下载权重到 models/
-│   └── run_offline.py          # 离线批处理并输出统计
+│   ├── run_offline.py          # 离线批处理并输出统计
+│   ├── build_report.py         # 生成实验报告 docx
+│   └── push_via_api.py         # 通过 GitHub Contents API 同步远端
 ├── data/
-│   ├── videos/                 # 输入素材
+│   ├── videos/                 # 输入素材（街景车流样例）
 │   └── output/                 # 结果视频与 CSV（不入库）
 ├── models/                     # 权重文件（不入库）
+├── templates/                  # 报告封面模板底稿
 ├── screenshots/                # 演示截图
-└── docs/                       # 实验报告
+└── docs/                       # 实验报告与演示样例
 ```
 
 ## 五、环境准备
@@ -79,7 +83,7 @@ python scripts/fetch_model.py
 ### 1. 处理本地视频
 
 ```
-python apps/run_video.py --video data/videos/pedestrian_demo.mp4
+python apps/run_video.py --video data/videos/street_traffic.mp4
 ```
 
 ### 2. 摄像头实时采集
@@ -99,7 +103,7 @@ python apps/app_gui.py
 ### 4. 离线批处理（不弹窗，输出统计）
 
 ```
-python scripts/run_offline.py --video data/videos/pedestrian_demo.mp4
+python scripts/run_offline.py --video data/videos/street_traffic.mp4
 ```
 
 ## 七、配置说明
@@ -118,6 +122,8 @@ python scripts/run_offline.py --video data/videos/pedestrian_demo.mp4
 
 ![演示截图](screenshots/demo_screenshot.jpg)
 
+样例素材为一段城市街景车流视频（498 帧、16.6 秒、1226×370、30fps），画面中含汽车、行人、自行车、公交车、卡车等目标。
+
 演示结果视频：`docs/demo_result.mp4`
 
 计数明细样例：`docs/sample_count_result.csv`
@@ -126,7 +132,7 @@ python scripts/run_offline.py --video data/videos/pedestrian_demo.mp4
 
 - 在官方检测示例基础上接入多目标跟踪与跨线计数逻辑
 - 实现基于跟踪 ID 的跨线去重与分类别统计
-- 增加检测线、轨迹、计数面板与告警等可视化
+- 增加检测线、跟踪轨迹与实时计数面板等可视化
 - 提供视频/摄像头双输入与图形界面
 - 导出结构化计数明细 CSV
 

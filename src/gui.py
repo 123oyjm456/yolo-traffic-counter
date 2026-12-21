@@ -9,7 +9,7 @@ from PIL import Image, ImageTk
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from src.utils import load_config, project_root
+from src.utils import load_config, project_root, cn_name
 from src.pipeline import Pipeline
 
 
@@ -84,7 +84,7 @@ class CounterApp:
     def _update_ui(self, frame, snapshot):
         counts = snapshot["counts"]
         total = snapshot["total"]
-        text = f"总数 TOTAL: {total}\n" + "  ".join(f"{k}: {v}" for k, v in counts.items())
+        text = f"总数: {total}\n" + "    ".join(f"{cn_name(k)}: {v}" for k, v in counts.items())
         self.count_label.config(text=text)
 
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
