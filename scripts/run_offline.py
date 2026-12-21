@@ -1,7 +1,7 @@
 """离线批处理：跑完整流程并输出统计，不弹窗。
 
 用法：
-    python scripts/run_offline.py --video data/videos/pedestrian_demo.mp4
+    python scripts/run_offline.py --video data/videos/street_traffic.mp4
 """
 import os
 import sys

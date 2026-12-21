@@ -1,7 +1,7 @@
 """命令行入口：处理本地视频文件。
 
 用法：
-    python apps/run_video.py --video data/videos/demo.mp4
+    python apps/run_video.py --video data/videos/street_traffic.mp4
 """
 import os
 import sys
